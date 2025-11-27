@@ -1,0 +1,55 @@
+version: "3.8"  # Docker Compose file format version
+
+services:
+  # MySQL Database Service
+  mysql:
+    image: mysql:8.0                    # Use MySQL 8.0 official image
+    container_name: mysql               # Name the container 'mysql'
+    restart: always                     # Always restart if container stops
+    environment:                        # Environment variables for MySQL
+      MYSQL_ROOT_PASSWORD: root         # Set root password to 'root'
+      MYSQL_DATABASE: mydb              # Create database named 'mydb' on startup
+    ports:                              # Port mapping (host:container)
+      - "3306:3306"                     # Map host port 3306 to container port 3306
+    volumes:                            # Persistent storage
+      - mysql_data:/var/lib/mysql       # Named volume for MySQL data persistence
+    healthcheck:                        # Health check configuration
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]  # Check if MySQL is ready
+      interval: 10s                     # Check every 10 seconds
+      timeout: 5s                       # Timeout after 5 seconds
+      retries: 5                        # Retry 5 times before marking unhealthy
+      start_period: 30s                 # Wait 30 seconds before first check
+
+  # phpMyAdmin Service (Web interface for MySQL)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin        # Official phpMyAdmin image
+    container_name: phpmyadmin           # Name the container 'phpmyadmin'
+    restart: always                     # Always restart if container stops
+    environment:                        # Configuration for phpMyAdmin
+      PMA_HOST: mysql                   # MySQL service name (Docker Compose DNS)
+      PMA_USER: root                    # MySQL username
+      PMA_PASSWORD: root                # MySQL password (matches MYSQL_ROOT_PASSWORD)
+    ports:                              # Port mapping
+      - "8080:80"                       # Access phpMyAdmin on http://localhost:8080
+    depends_on:                         # Service dependencies
+      mysql:                            # Start after MySQL service
+        condition: service_healthy      # Wait for MySQL health check to pass
+
+  # FastAPI Todo Application Service
+  todo-api:
+    build: .                            # Build image from Dockerfile in current directory
+    container_name: todo-api            # Name the container 'todo-api'
+    restart: always                     # Always restart if container stops
+    ports:                              # Port mapping
+      - "8001:8001"                     # Access API on http://localhost:8001
+    volumes:                            # Mount volumes for data persistence
+      - ./server_sqlite:/app/server_sqlite  # Mount local directory to container (SQLite DB)
+    environment:                        # Environment variables
+      - PYTHONUNBUFFERED=1              # Don't buffer Python output (logs appear immediately)
+    depends_on:                         # Service dependencies (optional - for future MySQL integration)
+      - mysql                           # Start after MySQL service
+
+volumes:
+  mysql_data:                           # Named volume for MySQL data
+    driver: local                       # Use local storage driver
+
